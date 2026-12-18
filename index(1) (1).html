@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>NIFTY 50 AI Predictor</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121c2d;--panel2:#172338;--line:#26364d;--muted:#9aabc1;--text:#edf4ff;--green:#28c281;--red:#ff6577;--blue:#62a8ff;--amber:#f3bd58}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#15243a 0,var(--bg) 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    .wrap{max-width:1100px;margin:auto;padding:22px 16px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+    h1{font-size:clamp(22px,4vw,32px);margin:0;letter-spacing:-.5px}.sub{color:var(--muted);margin-top:4px;font-size:13px}
+    .pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-right:7px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.card{background:linear-gradient(150deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0;box-shadow:0 10px 30px #0002}
+    .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1px}.price{font-size:clamp(30px,6vw,46px);font-weight:750;letter-spacing:-1.5px;margin:8px 0 2px;font-variant-numeric:tabular-nums}.change{font-size:14px;color:var(--muted)}
+    .forecast{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:13px}.direction{font-size:22px;font-weight:750}.up{color:var(--green)}.down{color:var(--red)}.neutral{color:var(--amber)}.points{font-size:18px;font-weight:700}
+    .section{margin-top:16px}.section h2{font-size:16px;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{background:#0e1828;border:1px solid var(--line);border-radius:12px;padding:13px}.stat b{display:block;font-size:18px;margin-top:5px;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font-size:12px}
+    .chartbox{height:390px;padding:0;overflow:hidden}.chartbox iframe{width:100%;height:100%;border:0}.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:12px}
+    button{background:#1c5fb8;color:white;border:0;border-radius:9px;padding:9px 14px;font-weight:650;cursor:pointer}button:active{transform:translateY(1px)}
+    .notice{margin-top:16px;padding:12px 14px;border:1px solid #6b5428;background:#2b2417;border-radius:12px;color:#f5d99d;font-size:12px}
+    .error{color:var(--red)}@media(max-width:720px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:17px 12px 30px}.chartbox{height:330px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div><h1>NIFTY 50 AI Predictor</h1><div class="sub">Live index monitor · Educational prototype</div></div>
+      <div class="pill"><span class="dot" id="statusDot"></span><span id="connection">Connecting to backend…</span></div>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <div class="label">NIFTY 50 live index value</div>
+        <div class="price" id="livePrice">—</div>
+        <div class="change" id="liveChange">Waiting for market data</div>
+        <div class="sub" id="updatedAt">Last update: —</div>
+      </article>
+      <article class="card">
+        <div class="label">Next 1 minute</div>
+        <div class="forecast"><span class="direction neutral" id="dir1">—</span><span class="points" id="pts1">— pts</span></div>
+        <div class="sub" id="conf1">Forecast unavailable</div>
+      </article>
+      <article class="card">
+        <div class="label">Next 2 minutes</div>
+        <div class="forecast"><span class="direction neutral" id="dir2">—</span><span class="points" id="pts2">— pts</span></div>
+        <div class="sub" id="conf2">Forecast unavailable</div>
+      </article>
+      <article class="card">
+        <div class="label">Next 5 minutes</div>
+        <div class="forecast"><span class="direction neutral" id="dir5">—</span><span class="points" id="pts5">— pts</span></div>
+        <div class="sub" id="conf5">Forecast unavailable</div>
+      </article>
+      <article class="card">
+        <div class="label">Backend status</div>
+        <div class="price" style="font-size:27px" id="backendStatus">—</div>
+        <div class="change" id="backendMessage">Checking API…</div>
+      </article>
+      <article class="card">
+        <div class="label">Forecast note</div>
+        <div style="font-size:15px;margin-top:10px">Predictions are estimates, not guaranteed outcomes.</div>
+        <div class="sub">Use the data for learning and testing only.</div>
+      </article>
+    </section>
+
+    <section class="section card">
+      <h2>Market chart</h2>
+      <div class="chartbox">
+        <iframe title="NIFTY 50 chart" loading="lazy"
+          src="https://s.tradingview.com/widgetembed/?frameElementId=tradingview_nifty&symbol=NSE%3ANIFTY&interval=1&hidesidetoolbar=1&symboledit=0&saveimage=0&toolbarbg=0b1220&theme=dark&style=1&timezone=Asia%2FKolkata&withdateranges=1&hideideas=1&studies=[]">
+        </iframe>
+      </div>
+    </section>
+
+    <section class="section card">
+      <h2>Technical indicators</h2>
+      <div class="stats">
+        <div class="stat"><span>RSI (14)</span><b id="rsi">—</b></div>
+        <div class="stat"><span>EMA (9)</span><b id="ema9">—</b></div>
+        <div class="stat"><span>EMA (21)</span><b id="ema21">—</b></div>
+        <div class="stat"><span>MACD</span><b id="macd">—</b></div>
+        <div class="stat"><span>VWAP</span><b id="vwap">—</b></div>
+        <div class="stat"><span>ATR (14)</span><b id="atr">—</b></div>
+        <div class="stat"><span>Accuracy</span><b id="accuracy">—</b></div>
+        <div class="stat"><span>Last refresh</span><b id="refreshTime">—</b></div>
+      </div>
+      <div class="actions"><span>Auto-refresh every 2 seconds · API: /api/*</span><button id="refreshBtn" type="button">Refresh now</button></div>
+    </section>
+
+    <div class="notice">Market-data availability depends on the backend data source and exchange permissions. Public or delayed data may not represent a live tradable price. This dashboard is an educational prototype, not financial advice.</div>
+  </main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const first = (obj, keys, fallback = null) => {
+    for (const key of keys) if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key];
+    return fallback;
+  };
+  const fmt = value => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toLocaleString("en-IN", {maximumFractionDigits: 2}) : "—";
+  };
+  const setText = (id, value) => { $(id).textContent = value ?? "—"; };
+  const setDirection = (prefix, item) => {
+    const direction = String(first(item, ["direction","signal","trend"], "—")).toUpperCase();
+    const points = first(item, ["points","expected_points","change_points","predicted_points"]);
+    const cls = direction.includes("UP") || direction.includes("BULL") ? "up" :
+                direction.includes("DOWN") || direction.includes("BEAR") ? "down" : "neutral";
+    $( "dir" + prefix).className = "direction " + cls;
+    setText("dir" + prefix, direction);
+    setText("pts" + prefix, points === null ? "— pts" : fmt(points) + " pts");
+    const confidence = first(item, ["confidence","probability","confidence_pct"]);
+    setText("conf" + prefix, confidence === null ? "Model estimate" : "Confidence: " + confidence + (Number(confidence) <= 1 ? "" : "%"));
+  };
+  async function getJSON(path) {
+    const response = await fetch(path, {cache:"no-store"});
+    if (!response.ok) throw new Error(path + " returned HTTP " + response.status);
+    return response.json();
+  }
+  async function refresh() {
+    try {
+      const [status, forecast, indicators, accuracy] = await Promise.all([
+        getJSON("/api/status"), getJSON("/api/forecast"),
+        getJSON("/api/indicators"), getJSON("/api/accuracy")
+      ]);
+      const s = status.data || status;
+      const f = forecast.data || forecast;
+      const i = indicators.data || indicators;
+      const a = accuracy.data || accuracy;
+
+      const price = first(s, ["price","last_price","ltp","nifty_price","current_price"],
+                    first(f, ["current_price","price","ltp"]));
+      setText("livePrice", fmt(price));
+      const change = first(s, ["change","change_points","net_change"]);
+      const pct = first(s, ["change_percent","percent_change","change_pct"]);
+      setText("liveChange", change === null ? "Index value" : `${fmt(change)} pts${pct === null ? "" : " (" + fmt(pct) + "%)"}`);
+      setText("updatedAt", "Last update: " + new Date().toLocaleTimeString("en-IN"));
+      setText("backendStatus", first(s, ["status","state"], "Connected"));
+      setText("backendMessage", first(s, ["message","source","data_source"], "API responding"));
+      $("connection").textContent = "Backend connected";
+      $("statusDot").style.background = "var(--green)";
+
+      const forecasts = first(f, ["forecasts","predictions","horizons"], f);
+      setDirection("1", first(forecasts, ["1","1m","1_min","one_minute"], {}));
+      setDirection("2", first(forecasts, ["2","2m","2_min","two_minutes"], {}));
+      setDirection("5", first(forecasts, ["5","5m","5_min","five_minutes"], {}));
+
+      setText("rsi", fmt(first(i, ["rsi14","rsi"])));
+      setText("ema9", fmt(first(i, ["ema9","ema_9"])));
+      setText("ema21", fmt(first(i, ["ema21","ema_21"])));
+      setText("macd", fmt(first(i, ["macd","macd_line"])));
+      setText("vwap", fmt(first(i, ["vwap"])));
+      setText("atr", fmt(first(i, ["atr14","atr"])));
+      setText("accuracy", first(a, ["accuracy","accuracy_pct","directional_accuracy"]) === null ? "—" :
+        fmt(first(a, ["accuracy","accuracy_pct","directional_accuracy"])) + "%");
+      setText("refreshTime", new Date().toLocaleTimeString("en-IN"));
+    } catch (error) {
+      $("connection").textContent = "Backend unavailable";
+      $("statusDot").style.background = "var(--red)";
+      $("backendStatus").textContent = "Offline";
+      $("backendMessage").textContent = error.message;
+      $("backendMessage").className = "change error";
+    }
+  }
+  $("refreshBtn").addEventListener("click", refresh);
+  refresh();
+  setInterval(refresh, 2000);
+})();
+</script>
+</body>
+</html>
