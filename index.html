@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIFTY 50 AI Predictor</title>
+<style>
+:root{--bg:#07111f;--panel:#101d2e;--line:#20334b;--text:#eaf2fb;--muted:#91a4bb;--cyan:#45c8e8;--green:#35c98a;--red:#ff6b78;--amber:#f2bd5b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0%,#122842 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,Arial,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:22px 16px 40px}.top,.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,30px);margin:0}.sub,.muted,.note{color:var(--muted);font-size:13px}.status{padding:7px 11px;border-radius:30px;background:#302615;color:#ffd88b;font-size:12px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}.panel{background:linear-gradient(160deg,#122133,#0b1827);border:1px solid var(--line);border-radius:16px;padding:17px;margin-top:14px}
+.kicker{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase}.value{font-size:clamp(25px,5vw,34px);font-weight:800;margin:5px 0}.pending{color:var(--amber);font-size:13px;font-weight:700}
+.indicators{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.indicator{background:#0c1828;border:1px solid var(--line);border-radius:12px;padding:13px}.indicator strong{display:block;margin:5px 0;font-size:17px}
+.chart{height:330px;width:100%;background:#0c1828;border-radius:10px}.feed-row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bottom .panel{margin-top:14px}
+button{background:#173553;border:1px solid #2b5276;color:#eaf6ff;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer}
+.warning{border-left:3px solid var(--amber);padding:9px 12px;background:#30261555;color:#ffe0a3;font-size:12px;margin-top:14px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.indicators{grid-template-columns:repeat(2,1fr)}.bottom{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div><h1>NIFTY 50 AI Predictor</h1><div class="sub">Educational market research dashboard · India</div></div><div id="status" class="status">CONNECTING…</div></header>
+<div class="warning">Public-data mode is best-effort and may be delayed, incomplete or unavailable. Forecasts are experimental estimates, not trading signals.</div>
+<section class="grid">
+ <article class="panel"><div class="kicker">1-minute estimate</div><div class="value" id="f1">—</div><div class="pending" id="d1">Waiting for data</div><div class="muted" id="c1">—</div></article>
+ <article class="panel"><div class="kicker">2-minute estimate</div><div class="value" id="f2">—</div><div class="pending" id="d2">Waiting for data</div><div class="muted" id="c2">—</div></article>
+ <article class="panel"><div class="kicker">5-minute estimate</div><div class="value" id="f5">—</div><div class="pending" id="d5">Waiting for data</div><div class="muted" id="c5">—</div></article>
+</section>
+<section class="panel"><div class="head"><div><b>NIFTY 50 price history</b><div class="sub" id="feedtime">No feed timestamp yet</div></div><button id="refresh">Refresh now</button></div><canvas id="chart" class="chart"></canvas></section>
+<section class="panel"><div class="head"><b>Technical indicators</b><span class="sub">Computed from available candles</span></div><div class="indicators">
+ <div class="indicator"><div class="kicker">EMA 9 / 21 / 50</div><strong id="ema">—</strong><small>Trend</small></div>
+ <div class="indicator"><div class="kicker">RSI 14</div><strong id="rsi">—</strong><small>Momentum</small></div>
+ <div class="indicator"><div class="kicker">MACD</div><strong id="macd">—</strong><small>Momentum</small></div>
+ <div class="indicator"><div class="kicker">VWAP</div><strong id="vwap">—</strong><small>Volume weighted</small></div>
+ <div class="indicator"><div class="kicker">ATR 14</div><strong id="atr">—</strong><small>Variation</small></div>
+</div></section>
+<section class="bottom">
+ <div class="panel"><b>Forecast tracking</b><div class="feed-row"><span>1-minute mean absolute error</span><strong id="e1">—</strong></div><div class="feed-row"><span>2-minute mean absolute error</span><strong id="e2">—</strong></div><div class="feed-row"><span>5-minute mean absolute error</span><strong id="e5">—</strong></div><p class="note">Errors appear only after enough later observations are available.</p></div>
+ <div class="panel"><b>Feed status</b><div class="feed-row"><span>Data mode</span><strong id="mode">—</strong></div><div class="feed-row"><span>Last successful update</span><strong id="updated">—</strong></div><div class="feed-row"><span>Backend</span><strong id="backend">—</strong></div><p class="note" id="sourceNote">—</p></div>
+</section>
+<footer class="sub" style="text-align:center;margin-top:24px">Educational prototype · No orders are placed by this application</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=x=>Number.isFinite(Number(x))?Number(x).toLocaleString("en-IN",{maximumFractionDigits:2}):"—";
+async function get(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error(await r.text());return r.json()}
+function draw(points){const c=$("chart"),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*dpr;c.height=h*dpr;const x=c.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);if(!points||points.length<2)return;const vals=points.map(p=>p.close),lo=Math.min(...vals),hi=Math.max(...vals),pad=24,range=hi-lo||1;x.strokeStyle="#29415b";for(let i=0;i<5;i++){let y=pad+i*(h-2*pad)/4;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke()}x.strokeStyle="#45c8e8";x.lineWidth=2;x.beginPath();vals.forEach((v,i)=>{let px=pad+i*(w-2*pad)/(vals.length-1),py=h-pad-(v-lo)*(h-2*pad)/range;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+async function refresh(){try{const [s,f,i,a]=await Promise.all([get("/api/status"),get("/api/forecast"),get("/api/indicators"),get("/api/accuracy")]);$("status").textContent=s.connected?"● BACKEND CONNECTED":"● DATA UNAVAILABLE";$("backend").textContent="Connected";$("mode").textContent=s.data_mode||"—";$("sourceNote").textContent=s.message||"";$("feedtime").textContent="Feed timestamp: "+(s.feed_timestamp||"unavailable");$("updated").textContent=s.updated_at||"—";draw(s.history||[]);[1,2,5].forEach(m=>{let p=f.forecasts?.[m+"m"];if(!p)return;$("f"+m).textContent=fmt(p.predicted_price);$("d"+m).textContent=p.direction+" · "+p.confidence+"% heuristic confidence";$("c"+m).textContent=fmt(p.point_change)+" points · "+fmt(p.percent_change)+"%"});["ema","rsi","macd","vwap","atr"].forEach(k=>$(k).textContent=i[k]??"—");[1,2,5].forEach(m=>$("e"+m).textContent=a.errors?.[m+"m"]==null?"—":fmt(a.errors[m+"m"])+" pts")}catch(e){$("status").textContent="● BACKEND / DATA ERROR";$("backend").textContent="Error";$("sourceNote").textContent=String(e).slice(0,180)}}
+$("refresh").onclick=refresh;refresh();setInterval(refresh,5000);window.addEventListener("resize",refresh);
+</script></body></html>
